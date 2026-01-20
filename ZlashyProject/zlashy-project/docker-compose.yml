@@ -1,0 +1,45 @@
+version: '3.8'
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    container_name: zlashy_sqlserver
+    environment:
+      ACCEPT_EULA: 'Y'
+      SA_PASSWORD: 'admin!'
+      MSSQL_PID: 'Developer'
+    ports:
+      - '1433:1433'
+    volumes:
+      - mssqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P $${SA_PASSWORD} -Q \"SELECT 1\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: zlashy_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 5001
+      ENVIRONMENT: local
+      EVENT_MAX_LISTENER: '50'
+      # Database envs (used by src/configs/database.config.ts)
+      DATABASE_TYPE: mssql
+      DATABASE_HOST: db
+      DATABASE_PORT: '1433'
+      DATABASE_USERNAME: sa
+      DATABASE_PASSWORD: admin!
+      DATABASE_CONN_NAME: default
+      DATABASE_NAME: ZlashyProjectDB
+      DATABASE_SCHEMA: dbo
+      DATABASE_INSTANCE: ''
+    ports:
+      - '5001:5001'
+    restart: on-failure
+
+volumes:
+  mssqldata:
